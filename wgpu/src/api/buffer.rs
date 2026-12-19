@@ -985,7 +985,11 @@ impl MapContext {
 
 impl Drop for MapContext {
     fn drop(&mut self) {
-        self.device_buffers.lock().retain(|f| f.alive());
+        // Amortise the sweep; the per-drop O(n) scan is quadratic for apps that churn buffers.
+        let mut set = self.device_buffers.lock();
+        if set.len() >= 64 && set.len().is_power_of_two() {
+            set.retain(|f| f.alive());
+        }
     }
 }
 
